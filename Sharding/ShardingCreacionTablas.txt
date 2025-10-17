@@ -1,0 +1,165 @@
+CREATE TABLE VEHICULO ( 
+    ID_VEH SERIAL PRIMARY KEY, 
+    MAR_VEH VARCHAR(10) NOT NULL, 
+    MOD_VEH VARCHAR(10) NOT NULL, 
+    AÑO_VEH INT NOT NULL, 
+    ESTADO_DISP CHAR(1)); 
+  
+CREATE TABLE DOCUMENTOS ( 
+    ID_DOC SERIAL PRIMARY KEY, 
+    TIP_DOC VARCHAR(10) NOT NULL, 
+    FEC_EXP_DOC DATE NOT NULL, 
+    ID_VEH_PER INT NOT NULL, 
+    FOREIGN KEY (ID_VEH_PER) REFERENCES VEHICULO(ID_VEH)); 
+  
+CREATE TABLE CONDUCTORES ( 
+    ID_CONDUCTOR SERIAL PRIMARY KEY, 
+    NOM_CON VARCHAR(10) NOT NULL, 
+    LIC_CON VARCHAR(10) NOT NULL, 
+    FEC_VEN_LIC DATE NOT NULL, 
+    ID_VEH_CON INT NOT NULL, 
+    FOREIGN KEY (ID_VEH_CON) REFERENCES VEHICULO(ID_VEH)); 
+  
+CREATE TABLE MANTENIMIENTOS ( 
+    ID_MAN SERIAL PRIMARY KEY, 
+    LIC_CON VARCHAR(10) NOT NULL, 
+    FEC_VEN_LIC DATE NOT NULL, 
+    ID_VEH_PER INT NOT NULL, 
+    FOREIGN KEY (ID_VEH_PER) REFERENCES VEHICULO(ID_VEH)); 
+  
+CREATE TABLE GASOLINA ( 
+    ID_GAS SERIAL PRIMARY KEY, 
+    TIP_GAS VARCHAR(10) NOT NULL, 
+    DES_GAS VARCHAR(50) NOT NULL, 
+    PRECIO_X_GALON DECIMAL(10,2) NOT NULL, 
+    ID_VEH_PER INT NOT NULL, 
+    FOREIGN KEY (ID_VEH_PER) REFERENCES VEHICULO(ID_VEH)); 
+  
+CREATE TABLE RUTAS ( 
+    ID_RUT SERIAL PRIMARY KEY, 
+    FEC_RUT DATE NOT NULL, 
+    ORI_RUT_VIA VARCHAR(10) NOT NULL, 
+    DES_RUT_VIA VARCHAR(10) NOT NULL, 
+    DIS_RRE_KM DECIMAL(10,2) NOT NULL, 
+    DUR_EST_VIA DECIMAL(10,2) NOT NULL, 
+    ID_VEH_PER INT NOT NULL, 
+    FOREIGN KEY (ID_VEH_PER) REFERENCES VEHICULO(ID_VEH)); 
+
+-- TABLA VEHICULO
+INSERT INTO VEHICULO (MAR_VEH, MOD_VEH, AÑO_VEH, ESTADO_DISP)
+VALUES
+('Toyota', 'Hilux', 2020, 'A'),
+('Chevrolet', 'D-Max', 2019, 'A'),
+('Nissan', 'Frontier', 2021, 'I'),
+('Hyundai', 'Tucson', 2022, 'A'),
+('Kia', 'Sportage', 2018, 'I');
+
+-- TABLA DOCUMENTOS
+INSERT INTO DOCUMENTOS (TIP_DOC, FEC_EXP_DOC, ID_VEH_PER)
+VALUES
+('SOAT', '2024-01-15', 1),
+('MATRICULA', '2024-02-10', 2),
+('REV_TEC', '2023-12-20', 3),
+('SOAT', '2024-03-01', 4),
+('MATRICULA', '2023-11-05', 5);
+
+-- TABLA CONDUCTORES
+INSERT INTO CONDUCTORES (NOM_CON, LIC_CON, FEC_VEN_LIC, ID_VEH_CON)
+VALUES
+('Carlos', 'ABC123', '2026-05-10', 1),
+('María', 'BCD234', '2025-08-15', 2),
+('José', 'CDE345', '2026-01-20', 3),
+('Lucía', 'DEF456', '2025-11-30', 4),
+('Pedro', 'EFG567', '2024-09-25', 5);
+
+-- TABLA MANTENIMIENTOS
+INSERT INTO MANTENIMIENTOS (LIC_CON, FEC_VEN_LIC, ID_VEH_PER)
+VALUES
+('ABC123', '2026-05-10', 1),
+('BCD234', '2025-08-15', 2),
+('CDE345', '2026-01-20', 3),
+('DEF456', '2025-11-30', 4),
+('EFG567', '2024-09-25', 5);
+
+-- TABLA GASOLINA
+INSERT INTO GASOLINA (TIP_GAS, DES_GAS, PRECIO_X_GALON, ID_VEH_PER)
+VALUES
+('Extra', 'Gasolina regular', 2.10, 1),
+('Super', 'Gasolina de alto octanaje', 2.95, 2),
+('Diesel', 'Combustible pesado', 1.75, 3),
+('Extra', 'Gasolina regular', 2.10, 4),
+('Super', 'Gasolina premium', 2.95, 5);
+
+-- TABLA RUTAS
+INSERT INTO RUTAS (FEC_RUT, ORI_RUT_VIA, DES_RUT_VIA, DIS_RRE_KM, DUR_EST_VIA, ID_VEH_PER)
+VALUES
+('2025-01-10', 'Ambato', 'Quito', 120.5, 2.5, 1),
+('2025-02-15', 'Quito', 'Latacunga', 90.2, 1.8, 2),
+('2025-03-05', 'Riobamba', 'Guaranda', 80.0, 2.0, 3),
+('2025-04-01', 'Ambato', 'Baños', 45.0, 1.2, 4),
+('2025-05-20', 'Cuenca', 'Loja', 210.7, 4.5, 5);
+
+CREATE OR REPLACE FUNCTION public.calcular_costo_viaje()
+    RETURNS trigger
+    LANGUAGE 'plpgsql'
+    COST 100
+    VOLATILE NOT LEAKPROOF
+AS $BODY$
+DECLARE
+precio_litro DECIMAL (10,2);
+BEGIN
+-- Obtener el precio por litro de gasolina del vehículo asociado a Ia ruta
+SELECT (PRECIO_X_GALON / 3.785) INTO precio_litro
+FROM GASOLINA g
+JOIN VEHICULO v ON g.ID_VEH_PER = v.ID_VEH
+WHERE v.ID_VEH = NEW.ID_VEH_PER
+LIMIT 1;
+--Calcular el costo del viaje
+NEW.COSTO_VIAJE := precio_litro * NEW.DIS_RRE_KM;
+RETURN NEW;
+END;
+$BODY$;
+
+ALTER FUNCTION public.calcular_costo_viaje()
+    OWNER TO postgres;
+
+CREATE OR REPLACE FUNCTION public.verificar_licencia_vencida()
+    RETURNS trigger
+    LANGUAGE 'plpgsql'
+    COST 100
+    VOLATILE NOT LEAKPROOF
+AS $BODY$
+BEGIN
+-- Si Ia fecha de vencimiento es menor que la fecha actual, lanzar un error
+IF NEW.FEC_VEN_LIC < CURRENT_DATE THEN
+RAISE EXCEPTION 'No se puede registrar un conductor con licencia vencida. ' ;
+END IF;
+RETURN NEW;
+END;
+$BODY$;
+
+ALTER FUNCTION public.verificar_licencia_vencida()
+    OWNER TO postgres;
+
+CREATE OR REPLACE FUNCTION public.verificar_vehiculo_disponible()
+    RETURNS trigger
+    LANGUAGE 'plpgsql'
+    COST 100
+    VOLATILE NOT LEAKPROOF
+AS $BODY$
+DECLARE
+   estado CHAR(1);
+BEGIN
+   --Obtener el estado del vehículo
+SELECT ESTADO_DISP INTO estado FROM VEHICULO WHERE ID_VEH = NEW.ID_VEH_CON;
+-- Si el vehículo no está disponible, generar un error
+IF estado IS DISTINCT FROM 'A' THEN
+RAISE EXCEPTION 'EI vehículo con ID % no está disponible para asignación.', NEW.ID_VEH_CON;
+END IF;
+
+RETURN NEW;
+END;
+$BODY$;
+
+ALTER FUNCTION public.verificar_vehiculo_disponible()
+    OWNER TO postgres;

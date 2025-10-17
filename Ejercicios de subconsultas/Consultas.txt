@@ -1,0 +1,56 @@
+--EJERCICIO 1: Seleccione las ciudades donde se realizaron conciertos en 2013
+SELECT name
+FROM orchestras
+WHERE city_origin IN (
+  SELECT city
+  FROM concerts
+  WHERE year = 2013
+);
+
+--EJERCICIO 2
+Seleccione los nombres y posiciones (es decir, instrumento tocado) de todos los miembros de la
+orquesta que tengan más de 10 años de experiencia y que no pertenezcan a orquestas con una
+calificación inferior a 8.0.
+
+SELECT m.name, m.position
+FROM members m
+JOIN orchestras o ON m.orchestra_id = o.id
+WHERE m.experience_years > 10
+AND o.rating >= 8.0;
+
+--Ejercicio 3: Muestra el nombre y puesto de los miembros de la orquesta que ganan más que el salario promedio de todos los violinistas.
+
+SELECT name, position
+FROM members
+WHERE salary > (
+  SELECT AVG(salary)
+  FROM members
+  WHERE position = 'Violin'
+);
+
+
+);
+--Ejercicio 4: Muestra los nombres de las orquestas que se crearon después de la 'Orquesta de Cámara' y que tienen una calificación mayor a 7.5.
+
+SELECT name
+FROM orchestras
+WHERE creation_year > (
+  SELECT creation_year
+  FROM orchestras
+  WHERE name = 'Orquesta de Cámara'
+) AND rating > 7.5;
+
+--Ejercicio 5: Muestra el nombre y el número de miembros de cada orquesta que tenga más miembros que el promedio de miembros de todas las orquestas.
+
+SELECT o.name, COUNT(m.id) AS num_members
+FROM orchestras o
+JOIN members m ON o.id = m.orchestra_id
+GROUP BY o.id, o.name
+HAVING COUNT(m.id) > (
+  SELECT AVG(member_count)
+  FROM (
+    SELECT COUNT(*) AS member_count
+    FROM members
+    GROUP BY orchestra_id
+  ) AS sub
+);
